@@ -1,0 +1,6 @@
+{
+  "name": "The Great Tiebreaker",
+  "description": "AI-powered decision-making companion providing weighted pros and cons, side-by-side comparison tables, SWOT analyses, and decisive tiebreaker verdicts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

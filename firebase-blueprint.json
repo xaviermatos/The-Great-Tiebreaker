@@ -1,0 +1,49 @@
+{
+  "entities": {
+    "AnalyticsEvent": {
+      "title": "Analytics Event",
+      "description": "Records visitor sessions and decision analysis runs for portfolio analytics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["visit", "decision_run"] },
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "modelUsed": { "type": "string", "maxLength": 64 },
+        "isCustomKey": { "type": "boolean" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "titleSnippet": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "eventType", "sessionId", "timestamp"]
+    },
+    "UserDecision": {
+      "title": "User Decision",
+      "description": "A privately saved decision dilemma, options, AI analysis, and user ruling notes stored per authenticated user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "options": { "type": "array" },
+        "context": { "type": "string", "maxLength": 2000 },
+        "userPriorities": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["Pending", "Decided", "Archived"] },
+        "chosenOption": { "type": "string", "maxLength": 200 },
+        "decisionNotes": { "type": "string", "maxLength": 2000 },
+        "analysis": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "options", "status", "analysis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/analytics_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Global application telemetry events"
+    },
+    "/users/{userId}/decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/UserDecision" },
+      "description": "Private cloud-synced decisions belonging to the authenticated user"
+    }
+  }
+}

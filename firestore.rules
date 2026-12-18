@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdminOwner() {
+      return isVerifiedUser() &&
+             request.auth.token.email is string &&
+             hashing.sha256('gt_v2_9f4c2a8e7b1d6035:' + request.auth.token.email.lower()).toHexString().lower() == 'a1ae7bd6ddf920b6437747e24a9353760f552fe393a354a6cf5ebe4adc97f03d';
+    }
+
+    function isUserOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Analytics Events collection
+    match /analytics_events/{eventId} {
+      function isValidEvent(data) {
+        return data.keys().hasAll(['id', 'eventType', 'sessionId', 'timestamp']) &&
+               data.keys().hasOnly(['id', 'eventType', 'sessionId', 'modelUsed', 'isCustomKey', 'timestamp', 'titleSnippet']) &&
+               isValidId(data.id) &&
+               data.eventType is string && (data.eventType == 'visit' || data.eventType == 'decision_run') &&
+               isValidId(data.sessionId) &&
+               data.timestamp is timestamp &&
+               data.timestamp <= request.time &&
+               (!('modelUsed' in data) || (data.modelUsed is string && data.modelUsed.size() <= 64)) &&
+               (!('isCustomKey' in data) || (data.isCustomKey is bool)) &&
+               (!('titleSnippet' in data) || (data.titleSnippet is string && data.titleSnippet.size() <= 100));
+      }
+
+      // Only the verified owner can read, update, or delete analytics
+      allow get, list: if isAdminOwner();
+      allow create: if isValidId(eventId) &&
+                       isValidEvent(incoming()) &&
+                       incoming().id == eventId &&
+                       incoming().timestamp == request.time;
+      allow update: if isValidEvent(incoming()) &&
+                       isAdminOwner() &&
+                       isValidId(eventId) &&
+                       incoming().id == existing().id &&
+                       incoming().timestamp == existing().timestamp;
+      allow delete: if isAdminOwner() && isValidId(eventId);
+    }
+
+    // Private User Decisions collection
+    match /users/{userId}/decisions/{decisionId} {
+      function isValidAnalysisMap(a) {
+        return a is map &&
+               a.keys().hasAll(['dilemmaSummary', 'optionsAnalysis', 'comparisonCriteria', 'tiebreakerVerdict', 'gutCheckPrompt']) &&
+               a.keys().hasOnly(['dilemmaSummary', 'optionsAnalysis', 'comparisonCriteria', 'tiebreakerVerdict', 'gutCheckPrompt', 'modelUsed']) &&
+               a.dilemmaSummary is string && a.dilemmaSummary.size() <= 4000 &&
+               a.gutCheckPrompt is string && a.gutCheckPrompt.size() <= 1500 &&
+               (!('modelUsed' in a) || (a.modelUsed is string && a.modelUsed.size() <= 64)) &&
+               a.optionsAnalysis is list && a.optionsAnalysis.size() >= 1 && a.optionsAnalysis.size() <= 5 &&
+               a.optionsAnalysis[0] is map &&
+               a.comparisonCriteria is list && a.comparisonCriteria.size() <= 15 &&
+               (a.comparisonCriteria.size() == 0 || a.comparisonCriteria[0] is map) &&
+               a.tiebreakerVerdict is map &&
+               a.tiebreakerVerdict.keys().hasAll(['recommendedOption', 'confidenceLevel', 'confidencePercentage']) &&
+               a.tiebreakerVerdict.recommendedOption is string && a.tiebreakerVerdict.recommendedOption.size() <= 300 &&
+               a.tiebreakerVerdict.confidenceLevel is string && a.tiebreakerVerdict.confidenceLevel.size() <= 64 &&
+               a.tiebreakerVerdict.confidencePercentage is number &&
+               a.tiebreakerVerdict.confidencePercentage >= 0 &&
+               a.tiebreakerVerdict.confidencePercentage <= 100;
+      }
+
+      function isValidUserDecision(data, expectedUid) {
+        return data.keys().hasAll(['id', 'ownerId', 'title', 'options', 'status', 'analysis', 'createdAt', 'updatedAt']) &&
+               data.keys().hasOnly(['id', 'ownerId', 'title', 'options', 'context', 'userPriorities', 'status', 'chosenOption', 'decisionNotes', 'analysis', 'createdAt', 'updatedAt']) &&
+               isValidId(data.id) &&
+               data.ownerId is string &&
+               data.ownerId == expectedUid &&
+               data.ownerId == request.auth.uid &&
+               data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+               data.options is list && data.options.size() >= 1 && data.options.size() <= 5 &&
+               data.options[0] is string &&
+               (!('context' in data) || (data.context is string && data.context.size() <= 2000)) &&
+               (!('userPriorities' in data) || (data.userPriorities is string && data.userPriorities.size() <= 600)) &&
+               data.status is string && (data.status == 'Pending' || data.status == 'Decided' || data.status == 'Archived') &&
+               (!('chosenOption' in data) || (data.chosenOption is string && data.chosenOption.size() <= 200)) &&
+               (!('decisionNotes' in data) || (data.decisionNotes is string && data.decisionNotes.size() <= 2000)) &&
+               isValidAnalysisMap(data.analysis) &&
+               data.createdAt is timestamp &&
+               data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(userId) && isValidId(decisionId) && isUserOwner(userId);
+      allow list: if isValidId(userId) &&
+                     isUserOwner(userId) &&
+                     resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) &&
+                       isValidId(decisionId) &&
+                       isUserOwner(userId) &&
+                       isValidUserDecision(incoming(), userId) &&
+                       incoming().id == decisionId &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+                       isValidId(decisionId) &&
+                       isUserOwner(userId) &&
+                       isValidUserDecision(incoming(), userId) &&
+                       incoming().id == existing().id &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'chosenOption', 'decisionNotes', 'analysis', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(decisionId) && isUserOwner(userId);
+    }
+  }
+}

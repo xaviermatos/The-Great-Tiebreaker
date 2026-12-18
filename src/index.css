@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --breakpoint-xs: 24rem;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #090d16;
+    color: #f1f5f9;
+  }
+  p {
+    color: #e2e8f0;
+  }
+  .font-judicial {
+    font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+    letter-spacing: 0.03em;
+  }
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Foldable & Dual-Screen Safe-Area & Hinge-Aware Layouts */
+.safe-area-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .safe-area-x {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 1024px) {
+  .safe-area-x {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+
+.safe-area-bottom {
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+
+/* Dual-Screen / Book-Fold Hinge Awareness (CSS Viewport Segments API) */
+@media (horizontal-viewport-segments: 2) {
+  .foldable-split-grid {
+    grid-template-columns:
+      minmax(0, calc(env(viewport-segment-width 0 0) - 2rem))
+      minmax(0, calc(env(viewport-segment-width 1 0) - 2rem));
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 2rem);
+  }
+
+  .foldable-hero-split {
+    display: grid;
+    grid-template-columns:
+      minmax(0, calc(env(viewport-segment-width 0 0) - 1rem))
+      minmax(0, calc(env(viewport-segment-width 1 0) - 1rem));
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+
+  .foldable-hero-split > .foldable-hero-left {
+    grid-column: 1;
+  }
+
+  .foldable-hero-split > .foldable-hero-right {
+    grid-column: 2;
+  }
+
+  /* Prevent dialogs from sitting directly across a physical fold/hinge */
+  .foldable-modal-backdrop {
+    justify-content: flex-end;
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  .foldable-modal-panel {
+    width: calc(env(viewport-segment-width 1 0) - 2rem);
+    max-width: calc(env(viewport-segment-width 1 0) - 2rem);
+  }
+}
+
+/* Subtle gold court scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d97706;
+}
